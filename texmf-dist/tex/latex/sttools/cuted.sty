@@ -21,7 +21,7 @@
 %%
 \NeedsTeXFormat{LaTeX2e}[2020/10/01]
 \ProvidesPackage{cuted}
-    [2025/11/10 v2.8 Mixing onecolumn and twocolumn modes (ST)]
+    [2025/11/21 v2.9 Mixing onecolumn and twocolumn modes (ST)]
 
 \newif\if@kernel@version@MMXXV
 \@ifundefined{@makespecialcolbox}{\@kernel@version@MMXXVtrue}{}
@@ -296,6 +296,15 @@
         \@addviper
     \fi
     }
+\g@addto@macro\@kernel@after@enddocument{%
+    \ifvoid\hold@viper
+    \else
+        \ifdim\pagetotal>\z@
+        \else
+            \null
+        \fi
+    \fi
+    }
 \def\@doclearpage{%
     \ifvoid\footins
         \ifvbox\@kludgeins
@@ -350,6 +359,39 @@
         \clearpage
     \fi
     }%
+\def\dbl@xtryfc #1{%
+  \@tempcnta \count #1%
+  \divide\@tempcnta\@xxxii
+  \multiply\@tempcnta\@xxxii
+  \@bitor \@tempcnta \@failedlist
+  \@testfalse
+  \def\f@depth{1sp}%
+  \@testwrongwidth #1%
+  \if@test
+  \else
+     \ifdim \ht #1>\@colht
+        \@testtrue
+     \fi
+  \fi
+  \if@test
+    \@cons\@failedlist #1%
+  \else
+    \@tempcnta \count#1%
+    \divide \@tempcnta \tw@\relax
+    \ifodd \@tempcnta
+      \@cons\@flsucceed #1%
+    \else
+      \@ifundefined{@dblbotlist}{}{%
+        \@tempcnta \count#1%
+        \divide \@tempcnta 4\relax
+        \ifodd \@tempcnta
+          \@cons\@dblbotlist #1%
+        \else
+          \@cons\@failedlist #1%
+        \fi
+        }%
+    \fi
+  \fi}%
 \gdef\@specialoutput{%
     \ifnum\outputpenalty>-\@Mii
         \@doclearpage
@@ -394,10 +436,45 @@
                             \vskip-\dbltextfloatsep
                             }%
                     \fi
-                    \begingroup\let\@elt\relax\xdef\@dbltoplist{\@elt\@currbox}\endgroup
+                    \global\dp\@currbox1sp %
+                    \global \count\@currbox \tw@
+                    \global \advance \@dbltopnum \m@ne
+                    \@cons \@dbltoplist \@currbox
+                    \@inserttrue
                     \global\let\@toplist\@empty
                     \global\vsize\textheight
                     \dbl@floats@ht\@dbltoplist
+                    \global\@colht\vsize
+                    \global\@colroom\@colht
+                    \ifx\@deferlist\@empty
+                    \else
+                      \xdef\@trylist{\@deferlist}%
+                      \global \let \@failedlist \@empty
+                      \global \let \@flsucceed \@empty
+                      \begingroup
+                        \let \@elt \dbl@xtryfc \@trylist
+                      \endgroup
+                      \ifx\@flsucceed\@empty
+                      \else
+                          \let\@elt\relax
+                          \xdef\@dbltoplist{\@flsucceed\@dbltoplist}%
+                      \fi
+                      \xdef\@deferlist{\@failedlist}%
+                    \fi
+                    \global\vsize\textheight
+                    \ifx\@dbltoplist\@empty
+                    \else
+                      \dbl@floats@ht\@dbltoplist
+                    \fi
+                    \@ifundefined{@dblbotlist}{}{%
+                        \ifx\@dblbotlist\@empty
+                        \else
+                            \ifx\@dblbotlist\@empty
+                            \else
+                                \dbl@floats@ht\@dblbotlist
+                            \fi
+                        \fi
+                        }%
                     \global\@colht\vsize
                     \global\@colroom\@colht
                 \fi
@@ -773,7 +850,7 @@
                 \unvbox\hold@viper
                 \vskip-\textfloatsep
                 }%
-            \begingroup\let\@elt\relax\xdef\@dbltoplist{\@dbltoplist\@elt\@currbox}\endgroup
+            \@cons\@dbltoplist\@currbox
             \dbl@floats@ht\@dbltoplist
             \xdef\@toplist{\@dbltoplist}%
             \global\let\@dbltoplist\@empty
